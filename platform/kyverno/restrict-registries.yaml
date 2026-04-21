@@ -1,0 +1,45 @@
+# Kyverno policy: restrict container image registries
+# ── Only allow images from trusted registries ─────────────────────────────────
+# Prevents supply-chain attacks via untrusted/public images in tenant namespaces.
+#
+# ⚠  Do NOT add registry names here.
+# The allowed list lives in ONE place only:
+#   platform/kyverno/registry-config.yaml
+# Edit that file and git push — no scripts, no restarts needed.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: restrict-image-registries
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: allow-only-trusted-registries
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaceSelector:
+                matchExpressions:
+                  - key: tenant
+                    operator: Exists
+      # Load the allowed-registry regex from the ConfigMap at admission time.
+      # Kyverno re-reads this on every admission request — no restart needed
+      # when the ConfigMap is updated.
+      context:
+        - name: registryConfig
+          configMap:
+            name: kyverno-registry-allowlist
+            namespace: kyverno
+      validate:
+        message: >-
+          Image registry not allowed. To add a registry, edit
+          platform/kyverno/registry-config.yaml and git push.
+        foreach:
+          - list: "request.object.spec.containers"
+            deny:
+              conditions:
+                all:
+                  - key: "{{ regex_match('{{ registryConfig.data.pattern }}', '{{ element.image }}') }}"
+                    operator: Equals
+                    value: false

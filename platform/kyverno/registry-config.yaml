@@ -1,0 +1,38 @@
+# platform/kyverno/registry-config.yaml
+#
+# ── THIS IS THE ONLY PLACE TO ADD OR REMOVE ALLOWED REGISTRIES ───────────────
+#
+# To add a registry:
+#   1. Add it to the 'allowed' list below
+#   2. Update 'pattern' to include it (same format as existing entries)
+#   3. git commit + git push
+#   ArgoCD applies the updated ConfigMap → Kyverno uses it immediately.
+#   No script, no restart, no other file to touch.
+#
+# Pattern format: ^(registry1\.com|registry2\.io)/
+#   - Escape dots with \.
+#   - Separate registries with |
+#   - The trailing / anchors to the registry prefix
+#
+# Examples of valid image references this pattern matches:
+#   myacr.azurecr.io/myapp:latest          ✅
+#   mcr.microsoft.com/dotnet/runtime:8.0   ✅
+#   docker.io/library/nginx:alpine         ✅
+#   nginx:alpine                           ❌ (no registry prefix = denied)
+#   randomhub.io/malware:latest            ❌ (not in list = denied)
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kyverno-registry-allowlist
+  namespace: kyverno
+data:
+  # Regex evaluated against every container image at admission time.
+  # Update both 'pattern' and 'allowed' together when adding/removing registries.
+  pattern: "^(YOURACR\\.azurecr\\.io|mcr\\.microsoft\\.com|docker\\.io)/"
+
+  # Human-readable list — keep in sync with 'pattern' above.
+  allowed: |
+    - YOURACR.azurecr.io      # ← replace with your ACR name (e.g. mycompany.azurecr.io)
+    - mcr.microsoft.com
+    - docker.io

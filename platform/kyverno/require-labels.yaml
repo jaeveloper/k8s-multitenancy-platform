@@ -1,0 +1,29 @@
+# Kyverno policy: require standard labels on all pods
+# ── Every pod must declare tenant, app, and version labels ────────────────────
+# This enables: cost attribution, network policy targeting, observability dashboards.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-pod-labels
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-tenant-label
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              # Apply to all tenant namespaces, not kube-system / argocd
+              namespaceSelector:
+                matchExpressions:
+                  - key: tenant
+                    operator: Exists
+      validate:
+        message: "Pods must have 'app', 'version', and 'tenant' labels."
+        pattern:
+          metadata:
+            labels:
+              app: "?*"
+              version: "?*"
+              tenant: "?*"

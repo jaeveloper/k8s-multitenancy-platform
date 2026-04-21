@@ -1,0 +1,56 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# .gitignore — k8s-multitenancy-platform
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Terraform ─────────────────────────────────────────────────────────────────
+**/.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfstate.*.backup
+.terraform.lock.hcl
+*.tfplan
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+crash.log
+
+# ── Secrets / credentials ──────────────────────────────────────────────────────
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+*.cer
+kubeconfig
+.kubeconfig
+admin.conf
+*.kubeconfig
+secrets.yaml
+secrets.yml
+*-secret.yaml
+*-secret.yml
+
+# ── Kubernetes generated ───────────────────────────────────────────────────────
+# Do not ignore platform/ or tenants/ — those are GitOps-managed
+*.log
+
+# ── OS ─────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+
+# ── Editors ────────────────────────────────────────────────────────────────────
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+.history/
+
+# ── Temp / scratch ─────────────────────────────────────────────────────────────
+*.tmp
+*.bak
+*.orig
+/tmp/
+update*.txt

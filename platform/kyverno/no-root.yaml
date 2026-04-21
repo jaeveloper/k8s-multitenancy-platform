@@ -1,0 +1,46 @@
+# Kyverno policy: disallow running containers as root
+# ── Enforces non-root execution for all tenant workloads ─────────────────────
+# runAsNonRoot: true forces the container runtime to reject root UID (0).
+# runAsUser: 0 is explicitly blocked as a belt-and-suspenders check.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-root-containers
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: no-root-user
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaceSelector:
+                matchExpressions:
+                  - key: tenant
+                    operator: Exists
+      validate:
+        message: "Containers must not run as root. Set securityContext.runAsNonRoot: true."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  runAsNonRoot: true
+                  =(runAsUser): ">0"
+    - name: no-root-init-containers
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaceSelector:
+                matchExpressions:
+                  - key: tenant
+                    operator: Exists
+      validate:
+        message: "Init containers must not run as root."
+        pattern:
+          spec:
+            =(initContainers):
+              - securityContext:
+                  runAsNonRoot: true
+                  =(runAsUser): ">0"

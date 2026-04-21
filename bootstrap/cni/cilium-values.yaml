@@ -1,0 +1,29 @@
+# Cilium Helm values
+# ── Applied by bootstrap.ps1 via: helm upgrade --install cilium cilium/cilium ──
+#
+# These values are passed as --set flags at install time. This file documents
+# the full configuration for auditability and offline review.
+#
+# To apply manually:
+#   helm upgrade --install cilium cilium/cilium \
+#     --namespace kube-system \
+#     --kubeconfig /home/azureuser/.kube/config \
+#     -f bootstrap/cni/cilium-values.yaml
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Cilium replaces kube-proxy entirely using eBPF.
+# kubeadm init was run with --skip-phases=addon/kube-proxy accordingly.
+kubeProxyReplacement: true
+
+# Point Cilium's eBPF kube-proxy replacement at the control plane API.
+# Uses cp-0's direct IP (not the ILB VIP) to avoid Azure ILB hairpin issues.
+k8sServiceHost: ""   # Set at runtime to cp-0 IP (e.g. 10.0.1.10)
+k8sServicePort: 6443
+
+# IPAM: cluster-pool allocates per-node pod CIDRs from the global pod CIDR.
+# This avoids the need for a cloud-provider CNI plugin (Azure CNI).
+ipam:
+  mode: cluster-pool
+  operator:
+    clusterPoolIPv4PodCIDRList:
+      - ""   # Set at runtime from config/prod.yaml → cluster.pod_cidr (192.168.0.0/16)

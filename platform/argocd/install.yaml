@@ -1,0 +1,18 @@
+# ArgoCD installation manifest
+# ── Applied once after cluster bootstrap ──────────────────────────────────────
+# Run via: bootstrap/scripts/argocd-install.ps1  (handles namespace + waits)
+# Or manually:
+#   kubectl create namespace argocd
+#   kubectl apply -n argocd -f platform/argocd/install.yaml
+#
+# Pinned to stable — update the tag when upgrading ArgoCD.
+# Track releases at: https://github.com/argoproj/argo-cd/releases
+# ─────────────────────────────────────────────────────────────────────────────
+# Source: https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+#
+# Instead of inlining the full 10k-line manifest here, we reference it by URL.
+# The argocd-install.ps1 script applies it directly from the canonical URL so
+# you always get the latest stable release without maintaining a local copy.
+#
+# To pin to a specific version, change the URL in argocd-install.ps1 to:
+#   https://raw.githubusercontent.com/argoproj/argo-cd/v2.12.0/manifests/install.yaml

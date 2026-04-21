@@ -1,0 +1,35 @@
+﻿# platform/argocd/apps/platform-root.yaml
+#
+# The "App of Apps" root Application.
+# Once applied, ArgoCD watches the entire platform/ directory and auto-applies
+# every manifest inside it — namespaces, RBAC, network policies, Kyverno, etc.
+#
+# Apply once (after ArgoCD is installed):
+#   kubectl apply -f platform/argocd/apps/platform-root.yaml
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-root
+  namespace: argocd
+  # Ensure ArgoCD doesn't delete this app when pruning (it's the root)
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    # ⚠  Do NOT edit the repoURL here.
+    # Set gitops.repo_url in config/prod.yaml — argocd-install.ps1 substitutes it.
+    repoURL: REPO_URL_PLACEHOLDER
+    targetRevision: HEAD
+    path: platform
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true       # remove resources deleted from Git
+      selfHeal: true    # revert manual kubectl edits
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

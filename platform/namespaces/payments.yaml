@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: payments
+  labels:
+    # Used by Kyverno policies and network policies for tenant targeting
+    tenant: payments
+    environment: prod
+    managed-by: argocd

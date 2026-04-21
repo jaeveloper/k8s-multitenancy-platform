@@ -1,0 +1,148 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# config/prod.yaml  —  SINGLE SOURCE OF TRUTH for the prod environment
+# ─────────────────────────────────────────────────────────────────────────────
+# All infrastructure (Terraform) and bootstrap (bootstrap/scripts/bootstrap.ps1)
+# values are derived from this file. Do NOT duplicate values in main.tf or the
+# bootstrap script — change them here only.
+# ─────────────────────────────────────────────────────────────────────────────
+
+environment: prod
+location: swedencentral
+# Single source of truth for admin IP — update here only
+admin_public_ip: &admin_ip "41.86.149.6/32"
+
+resource_group:
+  name: rg-k8s-platform
+
+network:
+  vnet_name: vnet-k8s-platform
+  address_space: ["10.0.0.0/16"]
+
+  subnets:
+    control_plane: "10.0.1.0/24"
+    workers: "10.0.2.0/24"
+
+  nsg:
+    control_plane:
+      name: nsg-cp-k8s-platform
+      rules:
+        # External access
+        - name: allow-ssh
+          priority: 100
+          port: 22
+          protocol: "Tcp"
+          source: *admin_ip
+        - name: allow-k8s-api-admin
+          priority: 110
+          port: 6443
+          protocol: "Tcp"
+          source: *admin_ip
+        # Workers must reach the API server for kubeadm join and normal operation
+        - name: allow-k8s-api-workers
+          priority: 120
+          port: 6443
+          protocol: "Tcp"
+          source: "10.0.2.0/24"
+        # etcd is control-plane-internal only
+        - name: allow-etcd
+          priority: 130
+          port: "2379-2380"
+          protocol: "Tcp"
+          source: "10.0.1.0/24"
+        # kubelet API on control plane (health checks, log streaming)
+        - name: allow-kubelet
+          priority: 140
+          port: 10250
+          protocol: "Tcp"
+          source: "10.0.1.0/24"
+        # Azure Standard ILB health probe source — required or probe traffic is dropped
+        - name: allow-lb-probe
+          priority: 190
+          port: 6443
+          protocol: "Tcp"
+          source: "AzureLoadBalancer"
+        # Allow all intra-VNet traffic (CNI overlay, pod-to-pod, kube-proxy)
+        - name: allow-vnet-inbound
+          priority: 200
+          port: "*"
+          protocol: "*"
+          source: "VirtualNetwork"
+    workers:
+      name: nsg-workers-k8s-platform
+      rules:
+        # External access (tighten to bastion subnet after initial setup)
+        - name: allow-ssh
+          priority: 100
+          port: 22
+          protocol: "Tcp"
+          source: *admin_ip
+        # Control plane must reach kubelet API on workers (exec, logs, health)
+        - name: allow-kubelet-api
+          priority: 110
+          port: 10250
+          protocol: "Tcp"
+          source: "10.0.1.0/24"
+        # NodePort services
+        - name: allow-nodeport
+          priority: 120
+          port: "30000-32767"
+          protocol: "Tcp"
+          source: "VirtualNetwork"
+        # Allow all intra-VNet traffic (CNI overlay, pod-to-pod, kube-proxy)
+        - name: allow-vnet-inbound
+          priority: 200
+          port: "*"
+          protocol: "*"
+          source: "VirtualNetwork"
+
+
+nat_gateway:
+  name: nat-k8s-platform
+  public_ip_name: pip-nat-k8s-platform
+
+lb:
+  name: ilb-k8s-api
+  # Must be within the control_plane subnet (10.0.1.0/24) and not overlap
+  # with the static CP node IPs (10.0.1.10-12) or Azure reserved (.1-.4, .255)
+  private_ip: "10.0.1.100"
+
+cluster:
+  # 192.168.0.0/16 does not overlap with VNet (10.0.0.0/16) or service CIDR
+  pod_cidr: "192.168.0.0/16"
+  # 10.96.0.0/12 covers 10.96-10.111 — outside VNet range (10.0.x.x)
+  service_cidr: "10.96.0.0/12"
+  cni: cilium
+  # Cilium replaces kube-proxy entirely via eBPF — skip it at kubeadm init
+  kube_proxy_replacement: true
+
+vm:
+  size: Standard_D2s_v3
+  admin_username: azureuser
+  # Path to your SSH public key. Use the COMPLETE absolute file path.
+  # Tilde (~) is supported and resolves to your home directory on any OS.
+  # Examples:
+  #   Windows : C:/Users/Josh/.ssh/id_rsa.pub
+  #   macOS   : /Users/josh/.ssh/id_rsa.pub
+  #   Either  : ~/.ssh/id_rsa.pub
+  ssh_public_key_path: "~/.ssh/id_rsa.pub"
+
+naming:
+  prefix: k8s
+
+# ── GitOps ────────────────────────────────────────────────────────────────────
+# The repo ArgoCD watches. Set this once — argocd-install.ps1 reads it
+# and substitutes it into the App of Apps manifests at install time.
+# Engineers: change the URL here only, never in platform/argocd/apps/*.yaml
+gitops:
+  repo_url: "https://github.com/jaeveloper/k8s-multitenancy-platform"
+  target_revision: HEAD
+
+tenants:
+  - name: payments
+  - name: analytics
+  - name: dev
+
+bastion:
+  name: bastion-host
+  public_ip_name: bastion-ip
+  subnet_cidr: "10.0.3.0/24"

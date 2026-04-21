@@ -1,0 +1,59 @@
+# Kyverno policy: auto-inject tenant toleration + nodeAffinity into all tenant pods
+#
+# WHY BOTH ARE NEEDED:
+#   - Taint (on node)     : repels any pod that does NOT have a matching toleration
+#   - Toleration (on pod) : allows the pod to be SCHEDULED onto a tainted node
+#   - nodeAffinity (on pod): actively ATTRACTS the pod to its tenant nodes
+#   Without nodeAffinity, a pod with the right toleration could still land on
+#   any un-tainted node (e.g. control plane workers if tolerations are loose).
+#
+# HOW IT WORKS:
+#   1. bootstrap.ps1 labels each VMSS worker node: tenant=<name>
+#   2. bootstrap.ps1 taints each VMSS worker node: tenant=<name>:NoSchedule
+#   3. cloud-init.tpl registers future VMSS scale-out nodes with: --node-labels=tenant=<name>
+#   4. THIS POLICY reads the namespace's "tenant" label and mutates every new
+#      pod to inject the matching toleration + required nodeAffinity — so no
+#      individual Deployment manifest needs to be changed.
+#
+# SCOPE: applies only to namespaces that carry the "tenant" label
+#        (set in platform/namespaces/*.yaml) — kube-system, argocd, etc. are unaffected.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: inject-tenant-scheduling
+spec:
+  rules:
+    - name: inject-toleration-and-node-affinity
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaceSelector:
+                matchExpressions:
+                  - key: tenant
+                    operator: Exists
+      # Read the tenant label value from the pod's namespace
+      context:
+        - name: tenantName
+          apiCall:
+            urlPath: "/api/v1/namespaces/{{request.namespace}}"
+            jmesPath: "metadata.labels.tenant"
+      mutate:
+        patchStrategicMerge:
+          spec:
+            # Allow the pod to schedule on nodes tainted tenant=<name>:NoSchedule
+            tolerations:
+              - key: "tenant"
+                operator: "Equal"
+                value: "{{tenantName}}"
+                effect: "NoSchedule"
+            # Pin the pod to nodes labelled tenant=<name> (required, hard constraint)
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        - key: "tenant"
+                          operator: "In"
+                          values:
+                            - "{{tenantName}}"

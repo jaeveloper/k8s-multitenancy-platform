@@ -1,0 +1,31 @@
+﻿# platform/argocd/apps/tenants-root.yaml
+#
+# Separate App of Apps for tenant workloads (tenants/ directory).
+# Kept separate from platform-root so platform team and tenant teams can have
+# different sync policies and RBAC on the ArgoCD project level.
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tenants-root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    # ⚠  Do NOT edit the repoURL here.
+    # Set gitops.repo_url in config/prod.yaml — argocd-install.ps1 substitutes it.
+    repoURL: REPO_URL_PLACEHOLDER
+    targetRevision: HEAD
+    path: tenants
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

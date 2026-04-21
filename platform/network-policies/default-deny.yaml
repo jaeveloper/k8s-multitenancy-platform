@@ -1,0 +1,18 @@
+# Default deny all — applied to every tenant namespace
+# ── Must be overridden by explicit allow policies per tenant ──────────────────
+# This is the zero-trust baseline. Without an explicit allow NetworkPolicy,
+# no pod can send or receive any traffic (ingress or egress).
+#
+# Applied in each tenant namespace individually (see payments.yaml, analytics.yaml, dev.yaml).
+# This file is a shared template — DO NOT apply directly (it has no namespace set).
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  # namespace: set in each tenant-specific policy file
+spec:
+  podSelector: {}   # applies to ALL pods in the namespace
+  policyTypes:
+    - Ingress
+    - Egress

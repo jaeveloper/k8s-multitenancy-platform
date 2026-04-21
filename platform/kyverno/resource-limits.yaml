@@ -1,0 +1,32 @@
+# Kyverno policy: require resource limits on all containers
+# ── Prevents resource exhaustion / noisy-neighbour scenarios ─────────────────
+# Every container in a tenant namespace must declare CPU and memory limits.
+# This also ensures pods are in the Burstable or Guaranteed QoS class.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-resource-limits
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-limits
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaceSelector:
+                matchExpressions:
+                  - key: tenant
+                    operator: Exists
+      validate:
+        message: >-
+          All containers must specify resources.limits.cpu and
+          resources.limits.memory.
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  limits:
+                    cpu: "?*"
+                    memory: "?*"
