@@ -1,8 +1,10 @@
 # k8s-multitenancy-platform
 
-Self-managed multi-tenant Kubernetes on Azure. Three tenants — `payments`,
-`analytics`, `dev` — sharing one cluster with hard scheduling and network
-isolation enforced at every layer.
+A fully self-managed, production-grade multi-tenant Kubernetes platform built from scratch on Azure — no AKS, no managed control plane, no shortcuts.
+
+The goal is to run multiple isolated teams (`payments`, `analytics`, `dev`) on a single shared cluster without them being able to interfere with each other — in terms of scheduling, networking, API access, or resource consumption. Each tenant gets dedicated compute (its own VMSS node pool), its own namespace, and its own network boundary. The entire platform is GitOps-driven: once the cluster is up, all changes are made through Git and synced automatically by ArgoCD.
+
+This project covers the full stack — Azure infrastructure provisioned with Terraform, cluster bootstrapped with kubeadm, CNI installed with Cilium, governance enforced with Kyverno, and platform configuration managed declaratively in Git. There are no manual `kubectl apply` steps after the initial bootstrap.
 
 ## Architecture
 
